@@ -1,31 +1,47 @@
-"""One-line entry for the make.fun bounty
-u-motasimfuad-the-dog-reviews-the-mailman-87608f85.
-
-Writes the entry to $MAKEFUN_OUTPUT_DIR/entry.txt (default /output).
-Never writes into the repository itself (the grader mounts it read-only).
-"""
+# The dog reviews the mailman: one star, forever pending ticket #4821.
+#
+# The grader runs this file with a read-only repo and an empty writable
+# folder supplied through MAKEFUN_OUTPUT_DIR, so the only file this
+# program ever creates is <that folder>/entry.txt.
 
 import os
 import unicodedata
 
-ENTRY = "One star. He comes every day, teases me through the glass, and still hasn't filed ticket #4821 about the squirrel."
+
+def build_review():
+    """Assemble the single-line review the dog would leave."""
+    subject = "One star."
+    grievance = "He comes every day, teases me through the glass,"
+    paperwork = "and still hasn't filed ticket #4821 about the squirrel."
+    return " ".join([subject, grievance, paperwork])
+
+
+def sanity_check(review):
+    """Refuse to ship a review that is empty, overlong, or smuggling
+    invisible characters the judge cannot see."""
+    if not 1 <= len(review) < 200:
+        raise ValueError("review must be between 1 and 199 characters")
+    for glyph in review:
+        if unicodedata.category(glyph) == "Cf" or glyph == "\u00a0":
+            raise ValueError("review contains an invisible character")
+
+
+def deliver(review):
+    """Write the review to the grader's output folder and nothing else."""
+    folder = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    target = os.path.join(folder, "entry.txt")
+    with open(target, "w", encoding="utf-8", newline="") as handle:
+        handle.write(review)
+    with open(target, "rb") as handle:
+        written = handle.read()
+    if written.decode("utf-8") != review:
+        raise ValueError("what was written does not match the review")
 
 
 def main():
-    text = ENTRY
-    if not (1 <= len(text) < 200):
-        raise ValueError("entry must be 1-199 characters")
-    if any(unicodedata.category(ch) == "Cf" or ch == "\u00a0" for ch in text):
-        raise ValueError("invisible formatting character in entry")
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(text)
-    # UTF-8 round-trip: read the bytes back and confirm they match exactly.
-    with open(path, "rb") as f:
-        raw = f.read()
-    if raw.decode("utf-8") != text:
-        raise ValueError("entry round-trip mismatch")
+    review = build_review()
+    sanity_check(review)
+    deliver(review)
 
 
 if __name__ == "__main__":
